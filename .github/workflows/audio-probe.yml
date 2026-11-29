@@ -1,7 +1,7 @@
 name: audio-probe
 
 # Probe LEVEL AUDIO semua kanal radio (deteksi hening/mute) via ffmpeg volumedetect,
-# hasil ditulis ke tabel audio_probes di Turso. Berjalan otomatis tiap 10 menit
+# hasil ditulis ke tabel audio_probes di Turso. Berjalan otomatis tiap 5 menit
 # (repo ini publik -> tanpa batas menit Actions) sekaligus menjadi heartbeat Turso
 # (DB free tier di-archive setelah 10 hari tanpa aktivitas).
 #
@@ -12,7 +12,7 @@ name: audio-probe
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
