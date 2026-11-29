@@ -29,11 +29,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout radio-islam (branch v0.1.0, privat via PAT)
+      - name: Checkout radio-islam (default branch, privat via PAT)
         uses: actions/checkout@v4
         with:
           repository: saifulkhaliq/radio-islam
-          ref: refs/heads/v0.1.0
           path: app
           token: ${{ secrets.RADIO_REPO_PAT }}
 
