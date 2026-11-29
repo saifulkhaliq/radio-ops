@@ -33,7 +33,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: saifulkhaliq/radio-islam
-          ref: v0.1.0
+          ref: refs/heads/v0.1.0
           path: app
           token: ${{ secrets.RADIO_REPO_PAT }}
 
