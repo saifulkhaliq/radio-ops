@@ -4,7 +4,7 @@ Repo publik untuk menjalankan job operasional Radio Dakwah tanpa VPS/Colab.
 
 ## Isi
 - `.github/workflows/audio-probe.yml` — menjalankan `scripts/audio-probe.mjs` dari
-  `saifulkhaliq/radio-islam` (default branch (HEAD) repo) tiap 10 menit: probe **level audio** tiap kanal
+  `saifulkhaliq/radio-islam` (default branch (HEAD) repo) tiap 2 menit: probe **level audio** tiap kanal
   via `ffmpeg -af volumedetect` (mendeteksi stream yang hidup tapi hening/mute), hasil ditulis
   ke tabel `audio_probes` di Turso. Sekaligus berfungsi sebagai **heartbeat** agar database
   free tier Turso tidak di-archive (batas 10 hari tanpa aktivitas).

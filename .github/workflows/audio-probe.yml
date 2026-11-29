@@ -1,7 +1,9 @@
 name: audio-probe
 
 # Probe LEVEL AUDIO semua kanal radio (deteksi hening/mute) via ffmpeg volumedetect,
-# hasil ditulis ke tabel audio_probes di Turso. Berjalan otomatis tiap 5 menit
+# hasil ditulis ke tabel audio_probes di Turso. Berjalan otomatis tiap 2 menit
+# (aman: repo publik -> tanpa batas menit Actions; ~0.8M writes/bulan ke Turso vs limit 10M;
+#  cancel-in-progress true agar run tidak menumpuk bila satu run > 2 menit)
 # (repo ini publik -> tanpa batas menit Actions) sekaligus menjadi heartbeat Turso
 # (DB free tier di-archive setelah 10 hari tanpa aktivitas).
 #
@@ -12,7 +14,7 @@ name: audio-probe
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/2 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -22,12 +24,12 @@ permissions:
 
 concurrency:
   group: audio-probe
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - name: Checkout radio-islam (default branch, privat via PAT)
         uses: actions/checkout@v4
@@ -54,7 +56,7 @@ jobs:
         env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
-          AUDIO_SAMPLE_SECS: "12"
+          AUDIO_SAMPLE_SECS: "10"
           AUDIO_LIVE_THRESHOLD_DB: "-55"
-          CONCURRENCY: "6"
+          CONCURRENCY: "10"
         run: cd app && node scripts/audio-probe.mjs
