@@ -1,0 +1,59 @@
+name: audio-probe
+
+# Probe LEVEL AUDIO semua kanal radio (deteksi hening/mute) via ffmpeg volumedetect,
+# hasil ditulis ke tabel audio_probes di Turso. Berjalan otomatis tiap 10 menit
+# (repo ini publik -> tanpa batas menit Actions) sekaligus menjadi heartbeat Turso
+# (DB free tier di-archive setelah 10 hari tanpa aktivitas).
+#
+# Secret yang dibutuhkan (Settings -> Secrets and variables -> Actions):
+#   TURSO_DATABASE_URL  = libsql://radio-dakwah-saif-id.aws-ap-southeast-2.turso.io
+#   TURSO_AUTH_TOKEN    = dari `turso db tokens create radio-dakwah`
+#   RADIO_REPO_PAT      = fine-grained PAT read-only untuk saifulkhaliq/radio-islam
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audio-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout radio-islam (branch v0.1.0, privat via PAT)
+        uses: actions/checkout@v4
+        with:
+          repository: saifulkhaliq/radio-islam
+          ref: v0.1.0
+          path: app
+          token: ${{ secrets.RADIO_REPO_PAT }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Pastikan ffmpeg tersedia
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version | head -1
+
+      - name: Install dependency script (libsql client)
+        run: cd app && npm ci --omit=dev
+
+      - name: Jalankan audio-probe (volumedetect per stream)
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          AUDIO_SAMPLE_SECS: "12"
+          AUDIO_LIVE_THRESHOLD_DB: "-55"
+          CONCURRENCY: "6"
+        run: cd app && node scripts/audio-probe.mjs
