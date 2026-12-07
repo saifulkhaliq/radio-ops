@@ -1,6 +1,6 @@
 # radio-ops
 
-Repo publik untuk menjalankan job operasional Radio Dakwah tanpa VPS/Colab.
+Repo publik untuk menjalankan job operasional radio online tanpa VPS/Colab.
 
 ## Isi
 - `.github/workflows/audio-probe.yml` — menjalankan `scripts/audio-probe.mjs` dari
