@@ -1,0 +1,24 @@
+name: uji-lapis-b
+
+# Uji mandiri klasifikasi dan sidik suara dengan sinyal sintetis (hening, desis, dengung, wicara, pola ulang).
+on:
+  push:
+    paths: ['lapis_b/**', '.github/workflows/uji-lapis-b.yml']
+  pull_request:
+    paths: ['lapis_b/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Siapkan ffmpeg (dengan Chromaprint)
+        run: lapis_b/siapkan-ffmpeg.sh
+      - run: python3 lapis_b/uji.py

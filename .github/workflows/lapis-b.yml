@@ -1,0 +1,46 @@
+name: lapis-b
+
+# Lapis B TASNIM.ID: mendengarkan isi audio kanal radio (hening, desis, dengung, rekaman cadangan)
+# lalu mengirim fitur ringkasnya (tanpa audio) ke API TASNIM.ID.
+#
+# Dipicu oleh Worker TASNIM.ID lewat workflow_dispatch, BUKAN jadwal GitHub:
+#   sapuan  tiap 30 menit, semua kanal radio yang streamnya hidup (sampel 40 detik)
+#   curiga  kanal yang baru dicurigai (sampel 60 detik + sidik suara)
+# Pembatas di Worker: paling sering 1 pemicu per 5 menit, maksimal 6 per jam.
+#
+# Secret: INGEST_TOKEN (sama dengan rahasia Worker). Variabel opsional: TASNIM_API.
+
+on:
+  workflow_dispatch:
+    inputs:
+      alasan:
+        description: "sapuan | curiga | manual"
+        default: manual
+      kanal:
+        description: "ID kanal dipisah spasi, mis. radio:dcs radio:kita (kosong = sesuai alasan)"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lapis-b
+  cancel-in-progress: false
+
+jobs:
+  dengar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Siapkan ffmpeg (dengan Chromaprint)
+        run: lapis_b/siapkan-ffmpeg.sh
+      - name: Dengarkan dan kirim hasil
+        env:
+          TASNIM_API: ${{ vars.TASNIM_API || 'https://tasnim-api.tasnim-id.workers.dev' }}
+          INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+          ALASAN: ${{ inputs.alasan }}
+          KANAL: ${{ inputs.kanal }}
+        run: python3 lapis_b/jalankan.py
