@@ -1,11 +1,14 @@
 name: audio-probe
 
 # Probe LEVEL AUDIO semua kanal radio (deteksi hening/mute) via ffmpeg volumedetect,
-# hasil ditulis ke tabel audio_probes di Turso. Berjalan otomatis tiap 2 menit
-# (aman: repo publik -> tanpa batas menit Actions; ~0.8M writes/bulan ke Turso vs limit 10M;
-#  cancel-in-progress true agar run tidak menumpuk bila satu run > 2 menit)
-# (repo ini publik -> tanpa batas menit Actions) sekaligus menjadi heartbeat Turso
-# (DB free tier di-archive setelah 10 hari tanpa aktivitas).
+# hasil ditulis ke tabel audio_probes di Turso, sekaligus heartbeat Turso
+# (DB free tier di-archive setelah 10 hari tanpa aktivitas). Melayani situs lama (Vercel)
+# sampai pindah ke TASNIM.ID baru (F2); setelah itu workflow ini dimatikan.
+#
+# Pemicu: HANYA workflow_dispatch dari cron-job.org (disarankan tiap 15 menit, menit 7/22/37/52)
+# atau manual dari tab Actions. `schedule` dan `push` dihapus 13 Des 2026: jadwal GitHub sering
+# tertunda/terlewat dan saling membatalkan dengan pemicu cron-job.org; push memicu probe tiap commit.
+# cancel-in-progress true agar run tidak menumpuk.
 #
 # Secret yang dibutuhkan (Settings -> Secrets and variables -> Actions):
 #   TURSO_DATABASE_URL  = libsql://radio-dakwah-saif-id.aws-ap-southeast-2.turso.io
@@ -13,11 +16,7 @@ name: audio-probe
 #   RADIO_REPO_PAT      = fine-grained PAT read-only untuk saifulkhaliq/radio-islam
 
 on:
-  schedule:
-    - cron: "*/2 * * * *"
   workflow_dispatch:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
