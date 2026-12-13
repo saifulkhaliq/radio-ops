@@ -9,7 +9,7 @@ Lingkungan: TASNIM_API, INGEST_TOKEN, ALASAN, KANAL (ID dipisah spasi), DETIK, D
 Hanya pustaka standar Python + ffmpeg.
 """
 import concurrent.futures as cf
-import json, os, sys, tempfile, time, urllib.error, urllib.request
+import json, os, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fitur  # noqa: E402
@@ -20,7 +20,9 @@ ALASAN = os.environ.get('ALASAN', 'manual') or 'manual'
 KANAL = (os.environ.get('KANAL') or '').split()
 DETIK = int(os.environ.get('DETIK', '40'))
 DETIK_CURIGA = int(os.environ.get('DETIK_CURIGA', '60'))  # cukup untuk pola ulang hingga ±36 detik
-PARALEL = int(os.environ.get('PARALEL', '12'))
+PARALEL = int(os.environ.get('PARALEL', '16'))
+MAKS_PER_HOST = int(os.environ.get('MAKS_PER_HOST', '6'))  # satu server (mis. qurango.net) melayani banyak kanal
+COBA = 3  # percobaan rekam per kanal
 UA = 'TASNIM-probe/2 (+https://tasnim.id/tentang)'
 
 
@@ -32,21 +34,38 @@ def api(metode, jalur, data=None):
         return json.loads(r.read() or b'{}')
 
 
+_kunci = threading.Lock()
+_per_host = {}
+
+
+def _semafor(url):
+    host = urllib.parse.urlsplit(url).hostname or ''
+    with _kunci:
+        return _per_host.setdefault(host, threading.BoundedSemaphore(MAKS_PER_HOST))
+
+
 def rekam(url, detik, tujuan):
-    """Rekam `detik` detik audio ke WAV mono 16 kHz. True bila dapat ≥ 60% durasi."""
-    try:
-        fitur.subprocess.run(
-            [fitur.FFMPEG, '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-user_agent', UA,
-             '-rw_timeout', '15000000', '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '4',
-             '-i', url, '-t', str(detik), '-vn', '-ac', '1', '-ar', '16000', '-f', 'wav', tujuan],
-            capture_output=True, timeout=detik + 40)
-    except fitur.subprocess.TimeoutExpired:
-        pass
-    try:
-        ukuran = os.path.getsize(tujuan)
-    except OSError:
-        return False
-    return (ukuran - 44) / 32000 >= detik * 0.6
+    """Rekam `detik` detik audio ke WAV mono 16 kHz. Mengembalikan (berhasil, alasan gagal)."""
+    alasan = ''
+    for coba in range(COBA):
+        if coba:
+            time.sleep(3 * coba)
+        with _semafor(url):
+            try:
+                r = fitur.subprocess.run(
+                    [fitur.FFMPEG, '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-user_agent', UA,
+                     '-rw_timeout', '15000000', '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '4',
+                     '-i', url, '-t', str(detik), '-vn', '-ac', '1', '-ar', '16000', '-f', 'wav', tujuan],
+                    capture_output=True, text=True, timeout=detik + 40)
+                alasan = (r.stderr.strip().splitlines() or [''])[-1][-160:]
+            except fitur.subprocess.TimeoutExpired:
+                alasan = 'batas waktu'
+        try:
+            if (os.path.getsize(tujuan) - 44) / 32000 >= detik * 0.6:
+                return True, ''
+        except OSError:
+            pass
+    return False, alasan or 'audio terlalu pendek'
 
 
 def dengar(k, pustaka, folder):
@@ -54,8 +73,9 @@ def dengar(k, pustaka, folder):
     detik = DETIK_CURIGA if curiga else DETIK
     wav = os.path.join(folder, k['id'].replace(':', '_') + '.wav')
     mulai = int(time.time() * 1000)
-    if not rekam(k['stream_url'], detik, wav):
-        return {'id': k['id'], 'gagal': 'tidak bisa merekam'}
+    ok, alasan = rekam(k['stream_url'], detik, wav)
+    if not ok:
+        return {'id': k['id'], 'gagal': f'tidak bisa merekam ({alasan})'}
     f = fitur.ukur(wav)
     raw = fitur.sidik(wav)
     cocok = max((fitur.skor_cocok(raw, p['sidik']) for p in pustaka), default=0.0)
