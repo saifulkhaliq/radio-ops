@@ -25,6 +25,16 @@ Uji lokal: `python3 lapis_b/uji.py` (butuh ffmpeg).
 
 Secret: `INGEST_TOKEN` (nilai sama dengan rahasia Worker). Variabel opsional `TASNIM_API` (bawaan: workers.dev).
 
+## Pemantau TASNIM.ID (`pantau/`, workflow `pantau-tasnim`)
+
+Tiap 15 menit (jadwal GitHub, bisa tertunda) memeriksa dari luar Cloudflare: halaman `/radio`, `/api/v1/sehat`, `/api/v1/katalog`,
+dan `/api/v1/live` (status basi > 15 menit, atau radio berstatus siaran di bawah `AMBANG_SIARAN`). Masalah dicek ulang
+60 detik kemudian; bila masih ada, issue **Gangguan TASNIM.ID** (label `gangguan`) dibuka dan GitHub mengirim surel ke pemilik repo.
+Komentar baru hanya bila jenis masalah berubah; issue ditutup otomatis saat pulih.
+
+Variabel opsional: `TASNIM_SITUS` (bawaan `https://beta.tasnim.id`, ganti ke `https://tasnim.id` setelah F3), `AMBANG_SIARAN` (bawaan 0.35).
+Uji lokal: `node pantau/uji.mjs` (tiruan API GitHub), `KERING=1 TASNIM_SITUS=https://beta.tasnim.id node pantau/pantau.mjs`.
+
 ## Probe lama (`audio-probe`, situs Vercel)
 
 `.github/workflows/audio-probe.yml` menjalankan `scripts/audio-probe.mjs` dari `saifulkhaliq/radio-islam`:
