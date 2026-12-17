@@ -1,0 +1,41 @@
+name: pantau-tasnim
+
+# Pemantau luar TASNIM.ID (pantau/pantau.mjs): situs, /api/v1/sehat, katalog, status kanal.
+# Bermasalah → issue "Gangguan TASNIM.ID" (label gangguan) dibuka; GitHub mengirim surel ke pemilik repo. Pulih → ditutup.
+# Repo ini publik, jadi menit Actions gratis. Jadwal GitHub bisa tertunda; untuk peringatan dalam hitungan menit,
+# tambahkan juga pemantau URL /api/v1/sehat di cron-job.org (lihat docs/runbook-pemulihan.md di repo tasnim).
+#
+# Variabel opsional (Settings › Secrets and variables › Actions › Variables):
+#   TASNIM_SITUS   bawaan https://beta.tasnim.id; ganti ke https://tasnim.id setelah peralihan F3
+#   AMBANG_SIARAN  porsi minimal radio berstatus siaran, bawaan 0.35
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: pantau-tasnim
+  cancel-in-progress: false
+
+jobs:
+  pantau:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: pantau
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cek TASNIM.ID
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TASNIM_SITUS: ${{ vars.TASNIM_SITUS }}
+          AMBANG_SIARAN: ${{ vars.AMBANG_SIARAN }}
+        run: node pantau/pantau.mjs
